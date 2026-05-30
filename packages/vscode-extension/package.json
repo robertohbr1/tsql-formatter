@@ -1,0 +1,63 @@
+{
+  "name": "sql-format-p",
+  "displayName": "SQL Format P — T-SQL Formatter",
+  "description": "Formata T-SQL com Shift+Alt+F. Suporte a cláusulas, subconsultas, JOINs e stored procedures.",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Formatters"],
+  "activationEvents": [
+    "onLanguage:sql"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "SQL Format P",
+      "properties": {
+        "sqlFormatP.indentSize": {
+          "type": "number",
+          "default": 4,
+          "description": "Tamanho da indentação (número de espaços)."
+        },
+        "sqlFormatP.keywordCase": {
+          "type": "string",
+          "enum": ["upper", "lower", "preserve"],
+          "default": "upper",
+          "description": "Capitalização das keywords SQL."
+        },
+        "sqlFormatP.commaPosition": {
+          "type": "string",
+          "enum": ["after", "before"],
+          "default": "after",
+          "description": "Posição da vírgula: 'after' = ao final da linha, 'before' = início da próxima."
+        },
+        "sqlFormatP.alignColumns": {
+          "type": "boolean",
+          "default": false,
+          "description": "Alinhar colunas do SELECT verticalmente com padding."
+        },
+        "sqlFormatP.newlineBeforeJoin": {
+          "type": "boolean",
+          "default": true,
+          "description": "Colocar cada JOIN em nova linha."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
+    "build:dev": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "@sql-format-p/formatter": "*"
+  },
+  "devDependencies": {
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.20.0",
+    "typescript": "^5.4.0"
+  }
+}

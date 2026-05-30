@@ -1,0 +1,14 @@
+{
+  "name": "sql-format-p",
+  "private": true,
+  "workspaces": [
+    "packages/formatter",
+    "packages/vscode-extension"
+  ],
+  "scripts": {
+    "test": "npm run test --workspace=packages/formatter",
+    "build": "npm run build --workspace=packages/formatter && npm run build --workspace=packages/vscode-extension",
+    "build:formatter": "npm run build --workspace=packages/formatter",
+    "build:ext": "npm run build --workspace=packages/vscode-extension"
+  }
+}
