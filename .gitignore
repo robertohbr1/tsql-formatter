@@ -2,3 +2,4 @@ node_modules/
 dist/
 *.vsix
 *.js.map
+package_tmp/

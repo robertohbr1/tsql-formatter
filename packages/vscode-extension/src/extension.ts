@@ -9,16 +9,19 @@
 
 import * as vscode from "vscode";
 import { format } from "@sql-format-p/formatter";
-import { readFormatOptions } from "./config.js";
-import { formatRange } from "./range-formatter.js";
+import { readFormatOptions } from "./config";
+import { formatRange } from "./range-formatter";
 
-const SQL_LANGUAGE_ID = "sql";
+const SQL_LANGUAGE_IDS = ["sql", "mssql", "tsql"];
 
 export function activate(context: vscode.ExtensionContext): void {
+  // console.log('SQL Format P extension activated!');
+
   const documentProvider = vscode.languages.registerDocumentFormattingEditProvider(
-    SQL_LANGUAGE_ID,
+    SQL_LANGUAGE_IDS,
     {
       provideDocumentFormattingEdits(document): vscode.TextEdit[] {
+        // console.log('SQL Format P: Document formatting requested.');
         const opts = readFormatOptions();
         const fullRange = fullDocumentRange(document);
         const text = document.getText();
@@ -29,9 +32,10 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   const rangeProvider = vscode.languages.registerDocumentRangeFormattingEditProvider(
-    SQL_LANGUAGE_ID,
+    SQL_LANGUAGE_IDS,
     {
       provideDocumentRangeFormattingEdits(document, range): vscode.TextEdit[] {
+        // console.log('SQL Format P: Range formatting requested.');
         const opts = readFormatOptions();
         return formatRange(document, range, opts);
       },
@@ -39,6 +43,7 @@ export function activate(context: vscode.ExtensionContext): void {
   );
 
   context.subscriptions.push(documentProvider, rangeProvider);
+  // console.log('SQL Format P: Formatter providers registered.');
 }
 
 export function deactivate(): void {

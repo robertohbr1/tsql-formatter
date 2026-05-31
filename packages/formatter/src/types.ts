@@ -52,7 +52,7 @@ export interface FormatOptions {
 export const DEFAULT_OPTIONS: FormatOptions = {
   indentSize: 4,
   keywordCase: "upper",
-  commaPosition: "after",
+  commaPosition: "before",
   alignColumns: false,
   newlineBeforeJoin: true,
 };

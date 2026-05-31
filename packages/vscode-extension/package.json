@@ -2,17 +2,44 @@
   "name": "sql-format-p",
   "displayName": "SQL Format P — T-SQL Formatter",
   "description": "Formata T-SQL com Shift+Alt+F. Suporte a cláusulas, subconsultas, JOINs e stored procedures.",
-  "version": "1.0.0",
+  "version": "1.0.9",
+  "publisher": "sql-format-p",
   "private": true,
   "engines": {
     "vscode": "^1.85.0"
   },
-  "categories": ["Formatters"],
+  "categories": [
+    "Formatters"
+  ],
   "activationEvents": [
-    "onLanguage:sql"
+    "onLanguage:sql",
+    "onLanguage:mssql",
+    "onLanguage:tsql"
   ],
   "main": "./dist/extension.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/robertohbr1/sql-format-p.git"
+  },
+  "license": "MIT",
   "contributes": {
+    "languages": [
+      {
+        "id": "sql",
+        "aliases": ["SQL"],
+        "extensions": [".sql"]
+      },
+      {
+        "id": "mssql",
+        "aliases": ["MSSQL"],
+        "extensions": []
+      },
+      {
+        "id": "tsql",
+        "aliases": ["T-SQL"],
+        "extensions": []
+      }
+    ],
     "configuration": {
       "title": "SQL Format P",
       "properties": {
@@ -23,14 +50,21 @@
         },
         "sqlFormatP.keywordCase": {
           "type": "string",
-          "enum": ["upper", "lower", "preserve"],
+          "enum": [
+            "upper",
+            "lower",
+            "preserve"
+          ],
           "default": "upper",
           "description": "Capitalização das keywords SQL."
         },
         "sqlFormatP.commaPosition": {
           "type": "string",
-          "enum": ["after", "before"],
-          "default": "after",
+          "enum": [
+            "after",
+            "before"
+          ],
+          "default": "before",
           "description": "Posição da vírgula: 'after' = ao final da linha, 'before' = início da próxima."
         },
         "sqlFormatP.alignColumns": {
@@ -44,20 +78,33 @@
           "description": "Colocar cada JOIN em nova linha."
         }
       }
+    },
+    "configurationDefaults": {
+      "[sql]": {
+        "editor.defaultFormatter": "sql-format-p.sql-format-p"
+      },
+      "[mssql]": {
+        "editor.defaultFormatter": "sql-format-p.sql-format-p"
+      },
+      "[tsql]": {
+        "editor.defaultFormatter": "sql-format-p.sql-format-p"
+      }
     }
   },
   "scripts": {
     "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node",
     "build:dev": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --sourcemap",
-    "package": "vsce package"
+    "package": "npm run build && vsce package --allow-missing-repository --allow-unused-files-pattern"
+  ,
+    "package:clean": "rimraf dist",
+    "package:all": "npm run build && npm run package",
+    "package:isolated": "powershell -ExecutionPolicy Bypass -File scripts\\package-isolated.ps1"
   },
-  "dependencies": {
-    "@sql-format-p/formatter": "*"
-  },
+  
   "devDependencies": {
     "@types/vscode": "^1.85.0",
     "@vscode/vsce": "^3.0.0",
-    "esbuild": "^0.20.0",
+    "esbuild": "^0.28.0",
     "typescript": "^5.4.0"
   }
 }

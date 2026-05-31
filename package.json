@@ -9,6 +9,8 @@
     "test": "npm run test --workspace=packages/formatter",
     "build": "npm run build --workspace=packages/formatter && npm run build --workspace=packages/vscode-extension",
     "build:formatter": "npm run build --workspace=packages/formatter",
-    "build:ext": "npm run build --workspace=packages/vscode-extension"
+    "build:ext": "npm run build --workspace=packages/vscode-extension",
+    "package:extension": "powershell -ExecutionPolicy Bypass -File scripts\\package-extension.ps1",
+    "release:local": "node scripts/bump-extension-version.js && npm run package:extension"
   }
 }

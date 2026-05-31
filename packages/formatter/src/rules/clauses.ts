@@ -50,10 +50,14 @@ export function applyClauseLayout(tokens: Token[], opts: FormatOptions): string 
   const lines: string[] = [];
   let currentLine = "";
   let depth = 0;          // parenthesis depth
+  let blockDepth = 0;     // BEGIN/END block depth
   let columnDepth = 0;    // depth at which SELECT opened (for column indentation)
   let inSelectColumns = false;
   let prevKeyword = "";
   let i = 0;
+
+  const blockTypeStack: ("BEGIN" | "CASE")[] = [];
+  const caseStack: number[] = [];
 
   function flushLine(): void {
     const trimmed = currentLine.trimEnd();
@@ -62,8 +66,8 @@ export function applyClauseLayout(tokens: Token[], opts: FormatOptions): string 
   }
 
   function indent(extra = 0): string {
-    // base indentation = depth * pad, plus any extra levels
-    return repeat(pad, depth + extra);
+    // base indentation = combined parenthesis and block depth
+    return repeat(pad, depth + blockDepth + extra);
   }
 
   function emitNewLine(indentLevel: number, prefix = ""): void {
@@ -76,7 +80,23 @@ export function applyClauseLayout(tokens: Token[], opts: FormatOptions): string 
 
     // Preserve comments exactly as they are
     if (tok.kind === TokenKind.LineComment || tok.kind === TokenKind.BlockComment) {
+      const isNewLineComment = (i === 0) || 
+        (i > 0 && tokens[i - 1].kind === TokenKind.Whitespace && tokens[i - 1].value.includes("\n"));
+      
+      if (isNewLineComment) {
+        emitNewLine(depth + blockDepth + (inSelectColumns ? 1 : 0));
+      }
+
       currentLine += tok.value;
+
+      const hasNewlineAfter = (i + 1 < tokens.length) && 
+        tokens[i + 1].kind === TokenKind.Whitespace && 
+        tokens[i + 1].value.includes("\n");
+
+      if (tok.kind === TokenKind.LineComment || hasNewlineAfter) {
+        emitNewLine(depth + blockDepth + (inSelectColumns ? 1 : 0));
+      }
+
       i++;
       continue;
     }
@@ -130,9 +150,9 @@ export function applyClauseLayout(tokens: Token[], opts: FormatOptions): string 
       if (inSelectColumns) {
         if (opts.commaPosition === "after") {
           currentLine += ",";
-          emitNewLine(depth + 1);
+          emitNewLine(depth + blockDepth + 1);
         } else {
-          emitNewLine(depth + 1, ", ");
+          emitNewLine(depth + blockDepth + 1, ", ");
         }
         i++;
         continue;
@@ -174,7 +194,7 @@ export function applyClauseLayout(tokens: Token[], opts: FormatOptions): string 
         if (upper === "INNER" || upper === "LEFT" || upper === "RIGHT" ||
             upper === "FULL" || upper === "CROSS") {
           // Collect the full JOIN phrase (e.g. "LEFT OUTER JOIN")
-          emitNewLine(depth);
+          emitNewLine(depth + blockDepth);
           currentLine += tok.value;
           prevKeyword = upper;
           i++;
@@ -186,7 +206,7 @@ export function applyClauseLayout(tokens: Token[], opts: FormatOptions): string 
               !currentLine.toUpperCase().trimStart().startsWith("RIGHT") &&
               !currentLine.toUpperCase().trimStart().startsWith("FULL") &&
               !currentLine.toUpperCase().trimStart().startsWith("CROSS")) {
-            emitNewLine(depth);
+            emitNewLine(depth + blockDepth);
           }
           // Strip trailing space added by whitespace pass, then re-add exactly one
           currentLine = currentLine.trimEnd();
@@ -204,7 +224,7 @@ export function applyClauseLayout(tokens: Token[], opts: FormatOptions): string 
 
       // ON after JOIN — indent under join
       if (upper === "ON" && prevKeyword === "JOIN") {
-        emitNewLine(depth + 1);
+        emitNewLine(depth + blockDepth + 1);
         currentLine += tok.value;
         prevKeyword = upper;
         i++;
@@ -213,25 +233,68 @@ export function applyClauseLayout(tokens: Token[], opts: FormatOptions): string 
 
       // AND / OR inside WHERE / ON / HAVING — indent as sub-clause
       if ((upper === "AND" || upper === "OR") && depth === 0) {
-        emitNewLine(depth + 1);
+        emitNewLine(depth + blockDepth + 1);
         currentLine += tok.value;
         i++;
         continue;
       }
 
-      // THEN / ELSE in CASE — indent
-      if (upper === "WHEN" || upper === "THEN" || upper === "ELSE") {
-        emitNewLine(depth + 1);
+      // WHEN / ELSE in CASE — indent
+      if (upper === "WHEN" || upper === "ELSE") {
+        const currentCaseLevel = caseStack.length > 0 ? caseStack[caseStack.length - 1] : (depth + blockDepth + (inSelectColumns ? 1 : 0));
+        emitNewLine(currentCaseLevel + 1);
         currentLine += tok.value;
         prevKeyword = upper;
         i++;
         continue;
       }
 
+      // BEGIN starts a new block and increases indentation for its body
+      if (upper === "BEGIN") {
+        blockTypeStack.push("BEGIN");
+        if (lines.length > 0 || currentLine.trim().length > 0) {
+          emitNewLine(depth + blockDepth);
+        }
+        currentLine += tok.value;
+        currentLine += " ";
+        prevKeyword = upper;
+        blockDepth++;
+        i++;
+        continue;
+      }
+
+      // END closes the current block/case expression and dedents before emitting
+      if (upper === "END") {
+        const isCaseEnd = blockTypeStack.length > 0 && blockTypeStack[blockTypeStack.length - 1] === "CASE";
+        if (isCaseEnd) {
+          blockTypeStack.pop();
+          const currentCaseLevel = caseStack.pop() ?? (depth + blockDepth + (inSelectColumns ? 1 : 0));
+          emitNewLine(currentCaseLevel);
+          currentLine += tok.value;
+          currentLine += " ";
+          prevKeyword = upper;
+          i++;
+          continue;
+        } else {
+          if (blockTypeStack.length > 0 && blockTypeStack[blockTypeStack.length - 1] === "BEGIN") {
+            blockTypeStack.pop();
+          }
+          blockDepth = Math.max(0, blockDepth - 1);
+          if (lines.length > 0 || currentLine.trim().length > 0) {
+            emitNewLine(depth + blockDepth);
+          }
+          currentLine += tok.value;
+          currentLine += " ";
+          prevKeyword = upper;
+          i++;
+          continue;
+        }
+      }
+
       // Top-level clause keywords
       if (TOP_CLAUSE_KEYWORDS.has(upper) && depth === 0) {
         if (lines.length > 0 || currentLine.trim().length > 0) {
-          emitNewLine(depth);
+          emitNewLine(depth + blockDepth);
         }
         currentLine += tok.value;
 
@@ -239,13 +302,27 @@ export function applyClauseLayout(tokens: Token[], opts: FormatOptions): string 
         if (upper === "SELECT") {
           inSelectColumns = true;
           columnDepth = depth;
-          emitNewLine(depth + 1);
+          emitNewLine(depth + blockDepth + 1);
         } else {
           inSelectColumns = false;
           // FROM, WHERE, etc: add space, next token follows on same line
           currentLine += " ";
         }
 
+        prevKeyword = upper;
+        i++;
+        continue;
+      }
+
+      // CASE starts a new case block and tracks its indentation
+      if (upper === "CASE") {
+        const caseLevel = depth + blockDepth + (inSelectColumns ? 1 : 0) + caseStack.length;
+        caseStack.push(caseLevel);
+        blockTypeStack.push("CASE");
+        if (currentLine.length > 0 && !currentLine.endsWith(" ")) {
+          currentLine += " ";
+        }
+        currentLine += tok.value;
         prevKeyword = upper;
         i++;
         continue;
